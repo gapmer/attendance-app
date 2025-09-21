@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th" data-mode="auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>รายงานสถิติการมาเรียน • โรงเรียนบ้านหนองไทร</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body class="bg-slate-50 text-slate-800">
+    <header class="sticky top-0 z-20 bg-white/80 backdrop-blur border-b border-slate-200">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-bold">สถิติการมาเรียน (อนุบาล 1 - ม.3)</h1>
+          <p id="subtitle" class="text-sm text-slate-500">โรงเรียนบ้านหนองไทร • พิมพ์รายงานได้เป็นรายวัน รายสัปดาห์ และรายเดือน</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnReset" class="btn-ghost">ล้างข้อมูล</button>
+          <button id="btnExport" class="btn-ghost"></button>
+          <label class="btn-ghost cursor-pointer">
+            นำเข้า (.json)
+            <input id="fileImport" type="file" accept="application/json" class="hidden">
+          </label>
+          <button id="btnPrint" class="btn-pri">พิมพ์รายงาน</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-4 space-y-4">
+      <section class="grid md:grid-cols-3 gap-4">
+        <div class="card md:col-span-2">
+          <div class="flex flex-wrap gap-4 items-end">
+            <div>
+              <label class="lbl">รูปแบบรายงาน</label>
+              <div class="flex gap-3 pt-1">
+                <label class="inline-flex items-center gap-1"><input type="radio" name="rangeType" value="day" checked> รายวัน</label>
+                <label class="inline-flex items-center gap-1"><input type="radio" name="rangeType" value="week"> รายสัปดาห์</label>
+                <label class="inline-flex items-center gap-1"><input type="radio" name="rangeType" value="month"> รายเดือน</label>
+              </div>
+            </div>
+            <div id="dayPicker">
+              <label class="lbl">วันที่</label>
+              <input id="day" type="date" class="inp w-48">
+            </div>
+            <div id="weekPicker" class="hidden">
+              <label class="lbl">สัปดาห์</label>
+              <input id="week" type="week" class="inp w-48">
+            </div>
+            <div id="monthPicker" class="hidden">
+              <label class="lbl">เดือน</label>
+              <input id="month" type="month" class="inp w-48">
+            </div>
+            <div class="grow min-w-56">
+              <label class="lbl">ผู้จัดทำรายงาน</label>
+              <input id="preparedBy" type="text" class="inp" placeholder="เช่น ครูแก็ป">
+            </div>
+          </div>
+        </div>
+
+        <div class="card space-y-2">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="lbl">ปีการศึกษา</label>
+              <input id="academicYear" type="text" class="inp" placeholder="เช่น 2568">
+            </div>
+            <div>
+              <label class="lbl">ภาคเรียน</label>
+              <select id="term" class="inp">
+                <option value="1">ภาคเรียนที่ 1</option>
+                <option value="2">ภาคเรียนที่ 2</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center gap-2">
+              <button id="btnSaveLocal" class="btn-pri">บันทึก</button>
+              <button id="btnLoadLocal" class="btn-ghost">ดึงจากที่บันทึก</button>
+              <span id="savedHint" class="text-slate-500 text-sm"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm text-slate-500">โหมดแสดงผล:</span>
+              <button id="btnModeAuto" class="chip chip-active">อัตโนมัติ</button>
+              <button id="btnModeMobile" class="chip">มือถือ</button>
+              <button id="btnModeDesktop" class="chip">คอมพิวเตอร์</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary class="cursor-pointer select-none font-semibold">ตั้งค่ารายชั้น & จำนวนเต็ม</summary>
+          <div id="classConfig" class="grid md:grid-cols-3 gap-3 pt-3"></div>
+          <div class="flex gap-2 pt-2">
+            <button id="btnAddClass" class="btn-ghost">+ เพิ่มชั้นเรียน</button>
+            <button id="btnRestoreDefault" class="btn-warn">กู้ค่ามาตรฐาน</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="card p-0 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table id="tbl" class="min-w-[980px] w-full">
+            <thead class="bg-slate-50 sticky top-[68px] border-b">
+              <tr>
+                <th rowspan="2" class="th center">ชั้นเรียน</th>
+                <th colspan="3" class="th center">นักเรียนเต็ม</th>
+                <th colspan="3" class="th center">มาเรียน</th>
+                <th colspan="3" class="th center">ไม่มาเรียน</th>
+                <th rowspan="2" class="th center">มาเรียน<br/>คิดเป็นร้อยละ</th>
+              </tr>
+              <tr>
+                <th class="th center">ชาย</th><th class="th center">หญิง</th><th class="th center">รวม</th>
+                <th class="th center">ชาย</th><th class="th center">หญิง</th><th class="th center">รวม</th>
+                <th class="th center">ชาย</th><th class="th center">หญิง</th><th class="th center">รวม</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+            <tfoot class="bg-amber-50 border-t">
+              <tr>
+                <td class="td right font-semibold">รวมทั้งสิ้น</td>
+                <td class="td right" id="tFullM">0</td>
+                <td class="td right" id="tFullF">0</td>
+                <td class="td right" id="tFullT">0</td>
+                <td class="td right" id="tAttM">0</td>
+                <td class="td right" id="tAttF">0</td>
+                <td class="td right" id="tAttT">0</td>
+                <td class="td right" id="tAbsM">0</td>
+                <td class="td right" id="tAbsF">0</td>
+                <td class="td right" id="tAbsT">0</td>
+                <td class="td center" id="tPct">0.00</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <label class="lbl">หมายเหตุสรุป / ข้อควรทราบ</label>
+        <textarea id="note" class="inp min-h-[90px]" placeholder="ตัวอย่าง: วันนี้มีนักเรียนแข่งขันกีฬานอกสถานที่ 10 คน"></textarea>
+        <div class="flex justify-between items-center pt-3">
+          <div class="text-sm text-slate-500">ข้อมูลจะถูกเก็บไว้ชั่วคราวในเครื่อง และสามารถส่งขึ้น Google Sheet ได้</div>
+          <div class="flex gap-2">
+            <button id="btnSync" class="btn-pri">บันทึกขึ้น Google Sheet</button>
+            <button id="btnHealth" class="btn-ghost">เช็คการเชื่อมต่อ</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary class="font-semibold cursor-pointer">Self-Test</summary>
+          <pre id="testLog" class="text-sm text-slate-700 whitespace-pre-wrap"></pre>
+        </details>
+      </section>
+    </main>
+
+    <script src="./config.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
